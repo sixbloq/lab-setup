@@ -2,6 +2,9 @@
 #
 # lab-setup.sh - Configuración de una sala de computación.
 #
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Ignacio Saavedra
+#
 # Configura el equipo como Profesor (servidor Epoptes) o como Alumno
 # (cliente Epoptes + bloqueo de distracciones, cuentas, USBGuard...).
 #

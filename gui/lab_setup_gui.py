@@ -2,6 +2,9 @@
 """
 lab_setup_gui.py - Interfaz gráfica para lab-setup.sh
 
+SPDX-License-Identifier: GPL-3.0-or-later
+Copyright (C) 2026 Ignacio Saavedra
+
 Front-end bilingüe (ES/EN) que arma un perfil JSON y ejecuta el motor
 lab-setup.sh con permisos de administrador (pkexec o directamente si ya
 se ejecuta como root).

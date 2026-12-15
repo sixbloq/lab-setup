@@ -119,6 +119,10 @@ only on the terminal (or with `LAB_SETUP_SHOW_PASSWORDS=1`).
 
 `gui/lab_setup_gui.py` (PySide6, bilingual ES/EN, light/dark theme):
 
+![Lab Setup GUI - student configuration](docs/gui-alumno.png)
+
+More screenshots in [`docs/`](docs/).
+
 - **Device role** – teacher or student.
 - **Teacher** – hostname, Epoptes admin user, DHCP/static network.
 - **Student** – teacher server/IP, editable account table with password
@@ -196,6 +200,15 @@ lab-setup/
 - Change the demo passwords, and prefer long random ones.
 - Epoptes relies on SSH keys distributed to the clients; keep the teacher
   machine trusted on the lab network.
+
+## License
+
+Lab Setup is free software released under the **GNU General Public License
+v3.0 or later** (GPL-3.0-or-later). You can redistribute it and/or modify it
+under the terms of the GPL as published by the Free Software Foundation.
+See [LICENSE](LICENSE) for the full text.
+
+Copyright (C) 2026 Ignacio Saavedra.
 
 ---
 
@@ -310,6 +323,10 @@ muestran solo en la terminal (o con `LAB_SETUP_SHOW_PASSWORDS=1`).
 
 `gui/lab_setup_gui.py` (PySide6, bilingüe ES/EN, tema claro/oscuro):
 
+![GUI de Lab Setup - ejecución](docs/gui-ejecutar.png)
+
+Más capturas en [`docs/`](docs/).
+
 - **Rol del equipo** – profesor o alumno.
 - **Profesor** – nombre del equipo, usuario Epoptes, red DHCP/IP fija.
 - **Alumno** – servidor/IP del profesor, tabla de cuentas editable con
@@ -387,3 +404,12 @@ lab-setup/
 - Cambia las contraseñas de ejemplo y prefiere contraseñas largas y aleatorias.
 - Epoptes se apoya en claves SSH distribuidas a los clientes; mantén el equipo
   del profesor en una red de confianza.
+
+## Licencia
+
+Lab Setup es software libre bajo la **GNU General Public License v3.0 o
+posterior** (GPL-3.0-or-later). Puedes redistribuirlo y/o modificarlo bajo
+los términos de la GPL publicada por la Free Software Foundation.
+Consulta [LICENSE](LICENSE) para el texto completo.
+
+Copyright (C) 2026 Ignacio Saavedra.
