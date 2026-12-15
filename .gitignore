@@ -1,0 +1,9 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs and local profiles (may contain passwords)
+*.log
+perfil-lab.json

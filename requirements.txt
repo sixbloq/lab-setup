@@ -1,0 +1,12 @@
+# Dependencias de la GUI de lab-setup.
+# El motor (lab-setup.sh) no necesita paquetes pip: solo bash, python3 y apt.
+#
+# Instalación en cada equipo que vaya a usar la GUI:
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+#   .venv/bin/python gui/lab_setup_gui.py
+#
+# En Ubuntu también hace falta PolicyKit para elevar permisos:
+#   sudo apt install policykit-1
+
+PySide6>=6.5,<7

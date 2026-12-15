@@ -1,0 +1,44 @@
+{
+  "role": "alumno",
+  "teacher_hostname": "profesor",
+  "teacher_host": "profesor.local",
+  "teacher_ip": "",
+  "network_method": "dhcp",
+  "static_ip": "",
+  "static_gateway": "",
+  "static_dns": "",
+  "epoptes_user": "profesor",
+  "student_shell": "/bin/bash",
+  "common_password": "",
+  "force_password_change": false,
+  "students": [
+    { "user": "TerceroTP", "password": "Cambiar-Esta-Clave-1" },
+    { "user": "CuartoTP", "password": "Cambiar-Esta-Clave-2" },
+    { "user": "Visitas", "password": "Cambiar-Esta-Clave-3" }
+  ],
+  "blocked_domains": [
+    "roblox.com",
+    "minecraft.net",
+    "store.steampowered.com",
+    "poki.com",
+    "crazygames.com",
+    "twitch.tv",
+    "friv.com",
+    "y8.com"
+  ],
+  "block_mode": "hosts",
+  "browser_policies": true,
+  "packages": [
+    "git",
+    "build-essential",
+    "python3",
+    "python3-pip",
+    "python3-venv",
+    "default-jdk"
+  ],
+  "vscode": "auto",
+  "usbguard_mode": "new-devices",
+  "force_xorg": true,
+  "upgrade": false,
+  "unattended_upgrades": false
+}
