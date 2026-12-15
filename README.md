@@ -40,6 +40,11 @@ sudo apt install python3-pip policykit-1
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
+If `gui/` sits next to `lab-setup.sh`, running the script prepares these
+dependencies automatically (PySide6 in `/opt/lab-setup/venv` when needed)
+and creates the `lab-setup-gui` launcher. Set `install_gui_deps: false` in
+the profile to skip it.
+
 ## Quick start
 
 ```bash
@@ -70,6 +75,8 @@ lab-setup.sh [OPTIONS]
   --yes                    Never ask; use profile values
   --verbose                Print every command executed
   --revert                 Restore files modified by lab-setup
+  --usb ACTION [MIN]       Control USB drives on this machine:
+                           allow, allow MIN, block, status
   --help                   Show help
   --version                Show version
 ```
@@ -103,6 +110,7 @@ Profiles are plain JSON. See [`profiles/ejemplo.json`](profiles/ejemplo.json).
 | `force_xorg` | bool | `true` | Disable Wayland (GDM) / force X11 |
 | `upgrade` | bool | `false` | `apt-get upgrade` first |
 | `unattended_upgrades` | bool | `false` | Enable automatic security updates |
+| `install_gui_deps` | bool | `true` | Prepare PySide6/PolicyKit when the GUI is next to the script |
 
 Passwords are never written to the log. Generated passwords are printed
 only on the terminal (or with `LAB_SETUP_SHOW_PASSWORDS=1`).
@@ -135,6 +143,21 @@ sudo ./lab-setup.sh --revert --yes
 This restores original files, removes files created by lab-setup and strips
 the managed block from `/etc/hosts`. Student accounts are **not** deleted
 automatically.
+
+## USB control in the classroom
+
+Student machines get a `lab-usb` helper. The teacher selects the clients in
+Epoptes and runs it as root ("Execute command"):
+
+| Command | Effect |
+|---|---|
+| `lab-usb allow` | Enables USB drives until blocked again |
+| `lab-usb allow 20` | Enables USB for 20 minutes, then blocks automatically |
+| `lab-usb block` | Blocks USB devices again |
+| `lab-usb status` | Shows the current state |
+
+On the student machine itself the same actions are available with
+`sudo ./lab-setup.sh --usb allow|block|status`.
 
 ## Troubleshooting
 
@@ -208,6 +231,11 @@ sudo apt install python3-pip policykit-1
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
+Si `gui/` está junto a `lab-setup.sh`, al ejecutar el script se preparan estas
+dependencias automáticamente (PySide6 en `/opt/lab-setup/venv` si hace falta)
+y se crea el lanzador `lab-setup-gui`. Pon `install_gui_deps: false` en el
+perfil para omitirlo.
+
 ## Inicio rápido
 
 ```bash
@@ -238,6 +266,8 @@ lab-setup.sh [OPCIONES]
   --yes                    No pregunta; usa los valores del perfil
   --verbose                Muestra cada comando ejecutado
   --revert                 Restaura los archivos modificados por lab-setup
+  --usb ACCION [MIN]       Controla los pendrives USB de este equipo:
+                           allow, allow MIN, block, status
   --help                   Muestra la ayuda
   --version                Muestra la versión
 ```
@@ -271,6 +301,7 @@ Los perfiles son JSON simple. Ver [`profiles/ejemplo.json`](profiles/ejemplo.jso
 | `force_xorg` | bool | `true` | Desactiva Wayland (GDM) / fuerza X11 |
 | `upgrade` | bool | `false` | `apt-get upgrade` primero |
 | `unattended_upgrades` | bool | `false` | Actualizaciones automáticas |
+| `install_gui_deps` | bool | `true` | Prepara PySide6/PolicyKit si la GUI está junto al script |
 
 Las contraseñas nunca se escriben en el log. Las contraseñas generadas se
 muestran solo en la terminal (o con `LAB_SETUP_SHOW_PASSWORDS=1`).
@@ -302,6 +333,21 @@ sudo ./lab-setup.sh --revert --yes
 Restaura los archivos originales, elimina los creados por lab-setup y quita
 el bloque gestionado de `/etc/hosts`. Las cuentas de alumno **no** se eliminan
 automáticamente.
+
+## Control de USB en el aula
+
+Los equipos alumnos reciben el comando `lab-usb`. El profesor selecciona los
+clientes en Epoptes y lo ejecuta como root ("Ejecutar comando"):
+
+| Comando | Efecto |
+|---|---|
+| `lab-usb allow` | Habilita los pendrives hasta volver a bloquear |
+| `lab-usb allow 20` | Habilita USB 20 minutos y luego bloquea solo |
+| `lab-usb block` | Vuelve a bloquear los dispositivos USB |
+| `lab-usb status` | Muestra el estado actual |
+
+En el propio equipo alumno las mismas acciones están disponibles con
+`sudo ./lab-setup.sh --usb allow|block|status`.
 
 ## Solución de problemas
 

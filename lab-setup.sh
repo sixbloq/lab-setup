@@ -17,7 +17,8 @@
 
 set -Eeuo pipefail
 
-VERSION="2.0.0"
+VERSION="2.1.0"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ---------------------------------------------------------------------------
 # Valores por defecto (se pueden sobrescribir con --config perfil.json)
@@ -28,6 +29,8 @@ DRY_RUN=0
 ASSUME_YES=0
 VERBOSE=0
 REVERT=0
+USB_ACTION=""
+USB_MINUTES=""
 LOG_FILE="${LAB_SETUP_LOG:-}"
 
 TEACHER_HOSTNAME="profesor"
@@ -49,6 +52,7 @@ USBGUARD_MODE="new-devices"
 FORCE_XORG="true"
 UPGRADE="false"
 UNATTENDED_UPGRADES="false"
+INSTALL_GUI_DEPS="true"
 
 STUDENT_USERS=()
 STUDENT_PASSWORDS=()
@@ -116,6 +120,8 @@ Opciones:
   --yes                    No pregunta nada; usa los valores del perfil.
   --verbose                Muestra cada comando ejecutado.
   --revert                 Restaura los archivos modificados por lab-setup.
+  --usb ACCION [MIN]       Controla los pendrives USB de este equipo:
+                           allow, allow MIN, block o status.
   --help                   Muestra esta ayuda.
   --version                Muestra la versión.
 
@@ -187,6 +193,13 @@ write_file() {
 # Lectura de perfiles JSON (requiere python3, presente en Ubuntu/Debian)
 # ---------------------------------------------------------------------------
 require_python() {
+  if need_cmd python3; then return 0; fi
+  log ">> Instalando python3 (necesario para los perfiles JSON)..."
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log "[dry-run] apt-get install -y python3"
+  else
+    apt-get install -y python3
+  fi
   need_cmd python3 || die "python3 es necesario para leer perfiles JSON (--config)."
 }
 
@@ -286,13 +299,19 @@ while [ "$#" -gt 0 ]; do
     --yes|-y)  ASSUME_YES=1; shift ;;
     --verbose|-v) VERBOSE=1; shift ;;
     --revert)  REVERT=1; shift ;;
+    --usb)
+      USB_ACTION="status"
+      shift
+      if [ "$#" -gt 0 ] && [ "${1#--}" = "$1" ]; then USB_ACTION="$1"; shift; fi
+      if [ "$#" -gt 0 ] && [[ "$1" =~ ^[0-9]+$ ]]; then USB_MINUTES="$1"; shift; fi
+      ;;
     --help|-h) usage; exit 0 ;;
     --version) printf 'lab-setup %s\n' "$VERSION"; exit 0 ;;
     *) printf 'Opción desconocida: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
 done
 
-if [ "$EUID" -ne 0 ] && [ "$DRY_RUN" -eq 0 ]; then
+if [ "$EUID" -ne 0 ] && [ "$DRY_RUN" -eq 0 ] && [ "$USB_ACTION" != "status" ]; then
   printf 'Este script necesita permisos de administrador.\nEjecútalo como: sudo %s\n' "$0" >&2
   exit 1
 fi
@@ -368,6 +387,7 @@ load_config() {
   FORCE_XORG=$(cfg_bool force_xorg "$FORCE_XORG")
   UPGRADE=$(cfg_bool upgrade "$UPGRADE")
   UNATTENDED_UPGRADES=$(cfg_bool unattended_upgrades "$UNATTENDED_UPGRADES")
+  INSTALL_GUI_DEPS=$(cfg_bool install_gui_deps "$INSTALL_GUI_DEPS")
 
   mapfile -t STUDENT_USERS < <(json_students "$CONFIG_FILE" | cut -f1)
   mapfile -t STUDENT_PASSWORDS < <(json_students "$CONFIG_FILE" | cut -f2)
@@ -456,6 +476,74 @@ do_revert() {
 
 if [ "$REVERT" -eq 1 ]; then
   do_revert
+  exit 0
+fi
+
+# ---------------------------------------------------------------------------
+# Control de USB en el aula (--usb / comando lab-usb)
+# ---------------------------------------------------------------------------
+usb_control() {
+  local action=$1 minutes=${2:-} blocked
+
+  case "$action" in
+    status)
+      if systemctl is-active --quiet usbguard.service 2>/dev/null; then
+        log "USBGuard: ACTIVO (los dispositivos USB nuevos están bloqueados)."
+      else
+        log "USBGuard: INACTIVO (los pendrives están permitidos)."
+      fi
+      if systemctl is-active --quiet lab-usb-reblock.timer 2>/dev/null; then
+        log "Re-bloqueo automático programado: sí."
+      fi
+      if [ -f /etc/usbguard/rules.conf ]; then
+        log "Reglas USBGuard: $(grep -cve '^[[:space:]]*$' /etc/usbguard/rules.conf || true) líneas en /etc/usbguard/rules.conf."
+      fi
+      return 0
+      ;;
+    allow|block) ;;
+    *)
+      die "Acción USB inválida: $action (usa allow, block o status)."
+      ;;
+  esac
+
+  if ! need_cmd usbguard; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      warn "USBGuard no está instalado; el dry-run continúa simulando."
+    else
+      die "USBGuard no está instalado en este equipo. Configúralo primero como Alumno."
+    fi
+  fi
+
+  if [ "$action" = "allow" ]; then
+    log ">> Habilitando pendrives USB..."
+    if need_cmd usbguard && [ "$DRY_RUN" -eq 0 ]; then
+      blocked=$(usbguard list-devices -b 2>/dev/null | awk '{print $1}' || true)
+      if [ -n "$blocked" ]; then
+        # shellcheck disable=SC2086
+        run_ok usbguard allow-device -p $blocked
+      fi
+    fi
+    run systemctl stop usbguard.service
+    run_ok systemctl stop lab-usb-reblock.timer
+    if [ -n "$minutes" ]; then
+      if ! [[ "$minutes" =~ ^[0-9]+$ ]] || [ "$minutes" -eq 0 ]; then
+        die "Minutos inválidos: $minutes"
+      fi
+      run systemd-run --on-active="${minutes}min" --unit=lab-usb-reblock --collect systemctl start usbguard.service
+      log "USB habilitado $minutes minutos; luego se bloqueará solo."
+    else
+      log "USB habilitado hasta ejecutar: lab-usb block"
+    fi
+  else
+    log ">> Bloqueando pendrives USB de nuevo..."
+    run_ok systemctl stop lab-usb-reblock.timer
+    run systemctl start usbguard.service
+    log "USB bloqueado."
+  fi
+}
+
+if [ -n "$USB_ACTION" ]; then
+  usb_control "$USB_ACTION" "$USB_MINUTES"
   exit 0
 fi
 
@@ -745,6 +833,30 @@ setup_usbguard() {
   esac
 }
 
+# Instala el comando 'lab-usb' que el profesor usa en remoto (Epoptes) para
+# habilitar o bloquear los pendrives de los alumnos.
+install_usb_helper() {
+  local self src="/usr/local/sbin/lab-setup"
+  self=$(readlink -f "$0")
+  log ">> Instalando el comando 'lab-usb' para el aula..."
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log "[dry-run] copiar $self en $src"
+    log "[dry-run] crear /usr/local/bin/lab-usb"
+    return 0
+  fi
+  if [ "$self" != "$src" ]; then
+    write_file "$src" < "$self"
+    chmod 755 "$src"
+  fi
+  write_file /usr/local/bin/lab-usb <<'EOF'
+#!/bin/bash
+# lab-usb - controla los pendrives USB de este equipo.
+# Lo usa el profesor desde Epoptes: lab-usb allow [MIN] | block | status
+exec /usr/local/sbin/lab-setup --usb "$@"
+EOF
+  chmod 755 /usr/local/bin/lab-usb
+}
+
 print_hosts_block() {
   local d
   printf '%s\n' "$HOSTS_BEGIN"
@@ -889,6 +1001,9 @@ configure_student() {
 
   install_vscode
   setup_usbguard
+  if [ "$USBGUARD_MODE" != "disabled" ]; then
+    install_usb_helper
+  fi
 
   if [ "$BLOCK_MODE" = "dnsmasq" ]; then
     setup_dns_block
@@ -911,16 +1026,61 @@ configure_student() {
   log " - Conectado al profesor en: $ip"
   log " - ${#BLOCK_DOMAINS[@]} dominios bloqueados."
   log " - Cuentas de alumno: ${STUDENT_USERS[*]} (sin sudo)."
-  log " - USB bloqueado por defecto. Para permitirlo temporalmente,"
-  log "   el profesor ejecuta vía Epoptes (como root):"
-  log "     systemctl stop usbguard"
-  log "   Y para volver a bloquear:"
-  log "     systemctl start usbguard"
+  log " - USB bloqueado por defecto. El profesor puede controlarlo"
+  log "   desde Epoptes (ejecutar comando como root en los alumnos):"
+  log "     lab-usb allow        # habilitar pendrives"
+  log "     lab-usb allow 20     # habilitar 20 minutos y re-bloquear"
+  log "     lab-usb block        # bloquear de nuevo"
+  log "     lab-usb status       # ver estado"
   if [ "$REINICIO_PENDIENTE" -eq 1 ]; then
     log " - Sesión forzada a Xorg: reinicia el equipo para que tome efecto."
   fi
   log "============================================"
   show_passwords
+}
+
+# ---------------------------------------------------------------------------
+# Requisitos de la GUI de escritorio (si está junto al script)
+# ---------------------------------------------------------------------------
+install_gui_deps() {
+  local gui="$SCRIPT_DIR/gui/lab_setup_gui.py"
+  local req="$SCRIPT_DIR/requirements.txt"
+  local venv="/opt/lab-setup/venv"
+  local py="python3"
+
+  [ -f "$gui" ] || return 0
+  if [ "$INSTALL_GUI_DEPS" != "true" ]; then
+    log ">> GUI detectada; instalación de dependencias omitida (install_gui_deps=false)."
+    return 0
+  fi
+
+  log ">> Preparando dependencias de la GUI de escritorio..."
+  if python3 -c 'import PySide6' 2>/dev/null; then
+    log "   PySide6 ya está disponible."
+  else
+    log "   PySide6 no está instalado; se instala en $venv..."
+    apt_install python3-venv python3-pip
+    run python3 -m venv "$venv"
+    run "$venv/bin/pip" install --upgrade pip
+    if [ -f "$req" ]; then
+      run "$venv/bin/pip" install -r "$req"
+    else
+      run "$venv/bin/pip" install 'PySide6>=6.5,<7'
+    fi
+  fi
+
+  if ! need_cmd pkexec; then
+    run_ok apt-get install -y policykit-1
+    if ! need_cmd pkexec; then run_ok apt-get install -y pkexec; fi
+  fi
+
+  if [ -x "$venv/bin/python" ]; then py="$venv/bin/python"; fi
+  write_file /usr/local/bin/lab-setup-gui <<EOF
+#!/bin/sh
+exec $py $gui "\$@"
+EOF
+  run chmod 755 /usr/local/bin/lab-setup-gui
+  log "   Abre la GUI con: lab-setup-gui"
 }
 
 # ---------------------------------------------------------------------------
@@ -935,6 +1095,8 @@ case "$ROLE" in
   profesor) configure_teacher ;;
   alumno)   configure_student ;;
 esac
+
+install_gui_deps
 
 log ""
 log "Listo."
